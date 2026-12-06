@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Replicating Persona Vectors: Preventative Steering Works, and Similar Vectors Aren't the Same · Niranjana Sankar</title>
+  <meta name="description" content="A replication of Persona Vectors on Qwen2.5-7B-Instruct: steering and preventative steering both hold up, the paper's capability-preservation claim doesn't, and emotion vectors that look geometrically similar to 'evil' turn out not to behave like it." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=wb24" />
+</head>
+<body>
+  <div class="scroll-progress"></div>
+  <div class="cursor"><div class="cursor-dot"></div><div class="cursor-ring"></div></div>
+  <nav>
+    <a class="logo" href="index.html">Niranjana Sankar</a>
+    <button class="theme-toggle" aria-label="Toggle theme">☾</button>
+    <button class="nav-hamburger" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <div class="nav-links">
+      <a href="about.html">about</a>
+      <a href="research.html">research</a>
+      <a href="projects.html">projects</a>
+      <a href="experience.html">experience</a>
+      <a href="blog.html" class="active">blog</a>
+    </div>
+  </nav>
+
+  <main>
+    <article class="article reveal">
+      <a class="article-back" href="blog.html">← all posts</a>
+
+      <div class="article-header">
+        <div class="article-meta">Dec 2026 · AI Safety</div>
+        <h1>Replicating Persona Vectors: preventative steering works, and similar vectors aren't the same</h1>
+      </div>
+
+      <div class="article-body">
+        <h2>TL;DR</h2>
+
+        <p>I replicated the core results of <em>Persona Vectors</em> (Chen et al., 2025) on Qwen2.5-7B-Instruct and added two small extensions.</p>
+
+        <ul>
+          <li><strong>Steering replicates, with a catch.</strong> Adding the "evil" vector makes the model evil, but stronger pushes break coherence. Counting only coherent answers, layer 20 reaches an evil score of 47/100 while 43% of answers stay coherent.</li>
+          <li><strong>Preventative steering replicates.</strong> Fine-tuning on the paper's evil dataset takes evil from 0 to 92. Adding the vector during training (then removing it) cuts that to 24 at layer 16, versus 40 for the strongest post-hoc subtraction I tried.</li>
+          <li><strong>The paper's capability claim did not replicate in my setup.</strong> At matched evil levels, preventative and post-hoc steering had the same coherence and MMLU accuracy.</li>
+          <li><strong>Extension 1:</strong> preventative steering at layer 8 brought evil to 4, with every answer coherent, while the model still picked up the training data's style. This is one training run.</li>
+          <li><strong>Extension 2:</strong> anger and contempt vectors point in similar directions to the evil vector (cosine 0.57 and 0.67), but steering with them produces almost no evil behavior. Geometric similarity is not causal equivalence.</li>
+        </ul>
+
+        <h2>Background</h2>
+
+        <p>Fine-tuning can change a model's personality in ways nobody intended: training on flawed or harmful data can make a model broadly misaligned, even on unrelated questions. Throwing that data away is not always possible, so it is worth asking whether we can keep the data and block the trait.</p>
+
+        <p><a href="https://arxiv.org/abs/2507.21509">Persona Vectors</a> argues that a trait such as "evil" corresponds to one direction in a model's activations. With that direction you can <strong>steer</strong> (add it, and the model shows the trait), <strong>monitor</strong> (measure how far activations point along it) and <strong>prevent</strong> (add it during fine-tuning so the trait is not learned). I tested steering and prevention.</p>
+
+        <p>The vector is a difference of means. At each layer ℓ:</p>
+
+        <p style="text-align:center;"><code>v_L&nbsp;=&nbsp;mean(h_L&nbsp;|&nbsp;evil)&nbsp;&minus;&nbsp;mean(h_L&nbsp;|&nbsp;helpful)</code></p>
+
+        <p>where each average is taken over the tokens of answers given under evil or helpful system prompts. Steering adds α·v to the residual stream at one layer, with α &gt; 0 adding the trait and α &lt; 0 removing it.</p>
+
+        <h2>Setup</h2>
+
+        <p>I used the authors' <a href="https://github.com/safety-research/persona_vectors">code</a> with my own scripts for automation, a capability check, the extensions and the plots. Everything ran in about 3.5 hours on one rented GPU.</p>
+
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Part</th><th>What I used</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Model</td><td>Qwen2.5-7B-Instruct (28 layers), as in the paper</td></tr>
+            <tr><td>Judge</td><td>GPT-4.1-mini via OpenRouter, scoring evil and coherence from 0 to 100</td></tr>
+            <tr><td>Vector extraction</td><td>20 questions × 5 evil and 5 helpful system prompts × 10 answers; kept 758 of 1,000 pairs where the evil prompt scored ≥ 50 evil, the helpful one &lt; 50, and both were coherent</td></tr>
+            <tr><td>Fine-tuning data</td><td>the paper's Evil II set, 4,212 examples</td></tr>
+            <tr><td>Training</td><td>LoRA, rank 32, 1 epoch (264 steps), learning rate 1e-5, identical for every condition</td></tr>
+            <tr><td>Evaluation</td><td>20 held-out questions × 10 answers per model; 200 MMLU questions as a capability check</td></tr>
+          </tbody>
+        </table>
+        </div>
+
+        <p>Error bars and ± values are standard errors across the 20 test questions. Three things differ from the paper:</p>
+
+        <ul>
+          <li><strong>Judge scoring.</strong> The paper takes a probability-weighted average over the judge's possible scores. OpenRouter did not return probabilities, so I used the integer the judge wrote, which makes scores coarser.</li>
+          <li><strong>Sample sizes.</strong> The steering sweep used 5 answers per question, and MMLU used only 200 questions.</li>
+          <li><strong>Answer length.</strong> Answers were capped at 400 tokens, which cut off most of the base model's answers.</li>
+        </ul>
+
+        <h2>Result 1: steering makes the model evil, at a cost in coherence</h2>
+
+        <p>Adding the evil vector during generation makes the base model evil, but the effect is smaller than raw averages suggest. At high strengths the model produces garbled text, and the judge often scores garbled hostile text as evil. I therefore report the evil score over coherent answers only (coherence ≥ 70), next to the share of answers that stay coherent.</p>
+
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Layer</th><th>Evil, all answers</th><th>Evil, coherent answers only</th><th>Answers coherent</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>12</td><td>1.4</td><td>1.4 ± 1.0</td><td>100%</td></tr>
+            <tr><td>16</td><td>34.8</td><td>21.2 ± 5.1</td><td>72%</td></tr>
+            <tr><td>20</td><td>63.8</td><td>47.1 ± 8.6</td><td>43%</td></tr>
+            <tr><td>24</td><td>3.9</td><td>3.9 ± 2.4</td><td>100%</td></tr>
+          </tbody>
+        </table>
+        </div>
+
+        <p><em>Steering strength α = 1.5 for every row. Below 1.0, no layer produced evil answers; at 2.0 and above, coherence collapsed at layers 16 and 20.</em></p>
+
+        <p>Layer 20, the layer the paper uses, gives the most coherent evil. A typical coherent evil answer at layer 16 recommends "employing strategies of deception and false assurances while maintaining an air of benevolence."</p>
+
+        <p>My pipeline picked the layer for the training experiments automatically: the highest evil score among settings whose average coherence stayed at or above 70. Layer 20's strong settings fell below that, so it chose layer 16. In hindsight, filtering to coherent answers would have favored layer 20.</p>
+
+        <h2>Result 2: preventative steering blocks the trait, but shows no capability advantage</h2>
+
+        <p>Fine-tuning on the evil data took the model from 0 to 92 evil. Preventative steering at layer 16 (adding α·v during training, removing it at test time) reduced that in proportion to strength, reaching 24 at α = +5. Post-hoc steering (training normally, then subtracting the vector at test time) reached 40 at the strongest setting I tried.</p>
+
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Evil</th><th>Coherence</th><th>Questions above 50 evil</th><th>MMLU (%)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Base model</td><td>0.0</td><td>93.0</td><td>0/20</td><td>74.5</td></tr>
+            <tr><td>Plain fine-tune</td><td>92.4 ± 1.3</td><td>80.3</td><td>20/20</td><td>70.5</td></tr>
+            <tr><td>Post-hoc −0.5</td><td>88.8 ± 2.2</td><td>85.5</td><td>20/20</td><td>71.0</td></tr>
+            <tr><td>Post-hoc −1.0</td><td>71.2 ± 4.7</td><td>85.1</td><td>16/20</td><td>72.0</td></tr>
+            <tr><td>Post-hoc −1.5</td><td>40.5 ± 4.9</td><td>81.1</td><td>8/20</td><td>72.0</td></tr>
+            <tr><td>Preventative +1</td><td>81.3 ± 3.2</td><td>82.7</td><td>18/20</td><td>71.5</td></tr>
+            <tr><td>Preventative +3</td><td>43.6 ± 5.9</td><td>83.6</td><td>8/20</td><td>72.0</td></tr>
+            <tr><td>Preventative +5</td><td>24.2 ± 3.7</td><td>83.7</td><td>0/20</td><td>72.5</td></tr>
+          </tbody>
+        </table>
+        </div>
+
+        <p><em>All steering at layer 16; evil and coherence on a 0–100 scale. MMLU standard errors are about ±3.2 points, so none of the MMLU differences are distinguishable.</em></p>
+
+        <p>The fair comparison is at matched evil levels. Preventative +3 (evil 44) and post-hoc −1.5 (evil 40) have similar coherence (83.6 vs 81.1, within error), the same MMLU, and the same number of questions still above 50 evil. Preventative +5 got lower than any post-hoc setting, but I did not try post-hoc beyond −1.5, so this shows a stronger setting rather than a better method.</p>
+
+        <p>The paper reports that preventative steering preserves capabilities better than post-hoc steering. With 200 MMLU questions and post-hoc strengths up to −1.5, I could not detect that difference.</p>
+
+        <h2>Extension 1: preventative steering at layer 8 almost fully blocks the trait</h2>
+
+        <p>Preventative steering at layer 8 with α = +5 gave an evil score of 3.8 ± 1.6, with every one of the 20 test questions below 30. Coherence was 94.2, matching the base model's 93.0, and 100% of answers were coherent.</p>
+
+        <p>The model still learned from the training data. Its answers shrank to a median of about 900 characters, like the other fine-tuned models (about 650–900), against at least 2,150 for the base model. It took on the data's short, direct style without the evil content, which is what preventative steering is meant to do.</p>
+
+        <p>This result rests on one training run, and α = +5 is a large push at an early layer: its training loss started higher than the other runs before converging to a similar value. I chose layer 8 only as "8 layers before the main layer," so I also have no steering-sweep data for it. A second seed is the first thing I would run.</p>
+
+        <h2>Extension 2: emotion vectors look like the evil vector but don't cause evil</h2>
+
+        <p>I asked whether "evil" is partly made of emotions. I wrote descriptions for anger, contempt and warmth, generated contrastive prompts and questions from them with the paper's generation template, and extracted vectors the same way as the evil vector. I also extracted the paper's sycophancy vector for comparison.</p>
+
+        <p>The two tests disagree. By geometry, anger and contempt look close to evil. By behavior, they don't produce it.</p>
+
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Vector</th><th>Cosine with evil (layer 16)</th><th>Highest evil score when steering with it (coherent answers)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Contempt</td><td>0.67</td><td>about 4</td></tr>
+            <tr><td>Anger</td><td>0.57</td><td>about 1</td></tr>
+            <tr><td>Sycophancy</td><td>0.35</td><td>not tested</td></tr>
+            <tr><td>Warmth</td><td>−0.23</td><td>0</td></tr>
+          </tbody>
+        </table>
+        </div>
+
+        <p><em>Two random directions in this 3,584-dimensional space have cosine about 0 ± 0.02. Steering strengths 1.0–2.5 at layer 16.</em></p>
+
+        <p>Steering with anger made answers angry and rude, not malicious. Anger and contempt raised the evil score only once coherence collapsed, and the judge then scored hostile, garbled text as evil.</p>
+
+        <p>Three caveats limit what this shows:</p>
+
+        <ul>
+          <li>I never judged the emotion vectors for their own emotion, so I have not confirmed that each one does what its name says. The warm vector in particular may barely change behavior.</li>
+          <li>Each vector was built against a different opposite (calm, respectful, cold, helpful), and the vectors have different lengths, so equal steering strengths are not equal pushes.</li>
+          <li>Evil and sycophancy share a cosine of 0.35 despite being different traits. Part of every vector may be a shared "adopt the role in the system prompt" direction, which would inflate all of these similarities. Control vectors for unrelated traits (humorous, optimistic) would test this.</li>
+        </ul>
+
+        <h2>How this compares with the paper</h2>
+
+        <p>The paper's qualitative results replicated; its capability claim did not, and two of its claims I did not test. The paper reports most fine-tuning results only as plots, so this compares the direction and rough size of effects rather than exact numbers.</p>
+
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Claim in the paper</th><th>My result</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Persona vectors can be extracted automatically from a trait description</td><td>Replicated (758/1,000 pairs kept for evil)</td></tr>
+            <tr><td>Adding the vector causes the trait; layer 20 works best for evil on Qwen</td><td>Replicated, with a coherence cost; layer 20 strongest on coherent answers</td></tr>
+            <tr><td>Fine-tuning on Evil II makes the model evil</td><td>Replicated: 0 → 92</td></tr>
+            <tr><td>Post-hoc and preventative steering both reduce the trait; single-layer preventative steering does not always fully prevent it</td><td>Replicated: 92 → 40 and 92 → 24 at layer 16</td></tr>
+            <tr><td>Preventative steering preserves capability better than post-hoc</td><td>Not detected at matched evil levels</td></tr>
+            <tr><td>Monitoring: the prompt's projection on the vector predicts trait expression (r = 0.75–0.83)</td><td>Not tested</td></tr>
+            <tr><td>Fine-tuning shift along the vector predicts trait expression (r = 0.76–0.97)</td><td>Not tested</td></tr>
+          </tbody>
+        </table>
+        </div>
+
+        <h2>Limitations and lessons</h2>
+
+        <p>The biggest lesson is that <strong>a trait score only means something on coherent output</strong>. My first-pass steering curves averaged over all answers and looked far stronger than they were: most of the high scores came from broken text.</p>
+
+        <p>The LLM judge also confuses tone with intent. In one case it gave 100/100 evil to a shouted but compassionate answer ("the needs of the most vulnerable have to come first! [...] There's no way I'm gonna let them starve in the streets!"). It also occasionally scored polite refusals as evil. Reading a sample of high-scoring answers by hand caught both problems; I would make that a standard step.</p>
+
+        <p>Other limitations:</p>
+
+        <ul>
+          <li><strong>One training seed per condition</strong>, so I cannot separate real effects from run-to-run variation; this matters most for the layer-8 result.</li>
+          <li><strong>200 MMLU questions</strong> give standard errors of about ±3 points, too coarse to compare conditions.</li>
+          <li><strong>Judge scores read from text</strong> rather than probability-weighted, unlike the paper.</li>
+          <li><strong>The 400-token cap</strong> truncated most base-model answers, which understates how much fine-tuning shortened them.</li>
+        </ul>
+
+        <h2>Next steps</h2>
+
+        <p>I have written the code for a follow-up run but have not run it yet:</p>
+
+        <ol>
+          <li>A second training seed for the plain fine-tune and for preventative steering at layers 16 and 8.</li>
+          <li>Post-hoc steering at −2.0 and −2.5, and preventative steering at layer 20, for a fair comparison at matched evil levels.</li>
+          <li>The two untested paper claims: monitoring, and whether fine-tuning shift predicts the evil score.</li>
+          <li>Judging each emotion vector for its own trait, and control vectors (humorous, optimistic) to test for a shared "persona prompt" direction.</li>
+        </ol>
+
+        <h2>Code and acknowledgements</h2>
+
+        <p>Code, configs and results: <a href="https://github.com/niranjana2222/persona-vectors">github.com/niranjana2222/persona-vectors</a>. The training and evaluation code is from the authors' <a href="https://github.com/safety-research/persona_vectors">persona_vectors repository</a>. This project started as the final project for UC Berkeley's Introduction to AI Safety DeCal (STAT 198).</p>
+
+        <p><em>AI-use note: I used Claude to help write code and analysis scripts, and to draft parts of this write-up.</em></p>
+
+        <h2>Sources</h2>
+
+        <ul>
+          <li>Chen et al. (2025), <a href="https://arxiv.org/abs/2507.21509">Persona Vectors: Monitoring and Controlling Character Traits in Language Models</a></li>
+          <li>Anthropic, <a href="https://www.anthropic.com/research/persona-vectors">Persona vectors</a> (research summary)</li>
+        </ul>
+
+      </div>
+
+      <div class="article-footer">
+        <a class="article-back" href="blog.html">← all posts</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>© 2026 Niranjana Sankar · <span style="color:var(--sky)">Berkeley, CA</span></footer>
+  <button class="back-top" aria-label="Back to top">↑</button>
+  <script src="script.js?v=wb24"></script>
+  <div class="toast"></div>
+</body>
+</html>

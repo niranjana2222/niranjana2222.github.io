@@ -38,6 +38,7 @@
     journal: {
       kicker: 'Over the Net', title: 'Blog', color: '#2bb0e0',
       items: [
+        { title: 'Replicating Persona Vectors', meta: 'Dec 2026', text: "Steering and preventative steering replicate on Qwen2.5-7B, but similar-looking emotion vectors don't behave like the evil one.", href: 'blog-persona-vectors.html' },
         { title: 'Crash Rate in Agentic Coding Sessions', meta: 'Sep 2026', text: 'Tracing 41 agentic code-search runs across nine domains: crash rate, repeat failures, stagnation, and a clean reward-hacking test.', href: 'blog-agentic-search-traces.html' },
         { title: 'Why Does a Model Blackmail You?', meta: 'Jul 2026', text: 'Localizing the decision with a Jacobian lens, with multi-skin results and real causal patching on Qwen2.5-7B.', href: 'blog-alignment-jacobian.html' },
         { title: 'Looking Inside the Black Box', meta: 'Jul 2026', text: 'Logit lens, tuned lens, and depth analysis, and how transformers turn guessing into knowing.', href: 'blog-transformer-lenses.html' },
