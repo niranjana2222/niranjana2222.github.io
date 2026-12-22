@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Building LabScout: Helping Berkeley Undergrads Find Research · Niranjana Sankar</title>
+  <meta name="description" content="Why I built LabScout, a tool that helps Berkeley undergrads find research labs, see how to join, and reach out well, and how I built it." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=wb24" />
+</head>
+<body>
+  <div class="scroll-progress"></div>
+  <div class="cursor"><div class="cursor-dot"></div><div class="cursor-ring"></div></div>
+  <nav>
+    <a class="logo" href="index.html">Niranjana Sankar</a>
+    <button class="theme-toggle" aria-label="Toggle theme">☾</button>
+    <button class="nav-hamburger" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <div class="nav-links">
+      <a href="about.html">about</a>
+      <a href="research.html">research</a>
+      <a href="projects.html">projects</a>
+      <a href="experience.html">experience</a>
+      <a href="blog.html" class="active">blog</a>
+    </div>
+  </nav>
+
+  <main>
+    <article class="article reveal">
+      <a class="article-back" href="blog.html">← all posts</a>
+
+      <div class="article-header">
+        <div class="article-meta">Dec 2026 · Building</div>
+        <h1>Building LabScout: Helping Berkeley Undergrads Find Their First Research Lab</h1>
+      </div>
+
+      <div class="article-body">
+        <p>Research has been one of the best parts of my time at Berkeley. It's where I learned the most, and where classes stopped being problem sets and turned into open questions nobody had answered yet. But getting into a lab in the first place was the hardest step, and talking to other undergrads, I kept hearing the same thing: <em>I want to do research, I just don't know where to start.</em></p>
+
+        <p>LabScout is my attempt to make that first step easier. It's a search tool for Berkeley EECS research labs: you describe what you care about, it shows you the labs that fit, and for each one it tells you what the lab works on, whether it's taking undergrads and how to apply, and which PhD students you could talk to.</p>
+
+        <h2>The problem</h2>
+
+        <p>Berkeley has an enormous amount of research happening, but the information an undergrad needs to get involved is scattered everywhere:</p>
+
+        <ul>
+          <li><strong>Where do I even start?</strong> There are dozens of faculty in AI alone, spread across BAIR, Sky, CHAI and other centers. A sophomore with a vague interest in "AI safety" or "robots" has no obvious way to narrow that down.</li>
+          <li><strong>Who's actually looking?</strong> Some labs have a form and interview undergrads every semester. Some only take grad students. Some say they're not hiring right now. That information lives in a paragraph at the bottom of a faculty homepage, if it's written down at all.</li>
+          <li><strong>How do I reach out?</strong> Every lab has different rules: one wants a form before any email, one wants your transcript attached, one wants you to come to office hours, one asks you not to send AI-written emails. Students who don't know this send the wrong thing and never hear back.</li>
+          <li><strong>Who do I actually talk to?</strong> Undergrads usually work day to day with a PhD student, not the professor, but rosters are buried on lab pages and go out of date.</li>
+        </ul>
+
+        <p>The students who get in are often the ones who already know someone, or who happened to find the right page. I wanted that information to be just as easy to reach for everyone else.</p>
+
+        <h2>What LabScout does</h2>
+
+        <ul>
+          <li><strong>Search and filters</strong> across 43 EECS labs by topic, research center and whether the lab posts a way for undergrads to join.</li>
+          <li><strong>Interest matching:</strong> paste what you want to work on ("mechanistic interpretability and deception evals", "LLM serving", "robot learning") and get labs ranked by fit, with the terms each one matched on.</li>
+          <li><strong>How to join, per lab:</strong> a status badge (undergrad path posted, not hiring now, grad admissions only, or nothing posted), plus the actual steps, forms, requirements and things to avoid, each linked to the lab's own page with the date I checked it. 18 of the 43 labs post a concrete path for undergrads.</li>
+          <li><strong>PhD students to reach out to:</strong> 111 current students across 18 labs, taken from the labs' own rosters and linked to each student's site.</li>
+          <li><strong>Papers in plain language:</strong> landmark papers for every lab plus recent papers pulled automatically each week, summarized in a sentence or two, so you can write an email that shows you actually read their work.</li>
+          <li><strong>A cold-email starter</strong> that cites one of the lab's papers, with a reminder to rewrite it in your own words and use the lab's form first if it has one.</li>
+        </ul>
+
+        <h2>Decisions I made on purpose</h2>
+
+        <p>A tool like this can easily make things worse for the people on the other side of the email, so a few things are deliberately missing:</p>
+
+        <ul>
+          <li><strong>No mass emailing.</strong> It would be easy to add a "send to 20 labs" button. It would also flood faculty inboxes and get the tool ignored. The email starter only ever drafts one message, which you copy and edit yourself.</li>
+          <li><strong>No scraped email addresses.</strong> Students link to their own websites, where they say how they want to be contacted.</li>
+          <li><strong>Every fact shows where it came from.</strong> Joining policies change every semester, so each lab's "How to join" panel links to its source and shows when it was checked. When I couldn't verify something, the app says "not checked" instead of guessing.</li>
+        </ul>
+
+        <h2>How I built it</h2>
+
+        <div class="diagram">
+          <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LabScout architecture: Next.js website on Vercel calls a FastAPI service on Render, which reads Postgres with pgvector on Neon. A weekly GitHub Action pulls papers from OpenAlex into the database.">
+            <defs>
+              <marker id="lsa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 Z" fill="var(--text-2)" />
+              </marker>
+            </defs>
+            <rect x="20" y="30" width="200" height="70" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="120" y="60" text-anchor="middle" font-size="15" fill="var(--text)" font-weight="700">Website</text>
+            <text x="120" y="82" text-anchor="middle" font-size="12" fill="var(--text-2)">Next.js on Vercel</text>
+            <line x1="222" y1="65" x2="276" y2="65" stroke="var(--text-2)" stroke-width="2" marker-end="url(#lsa)" />
+            <rect x="280" y="30" width="200" height="70" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="380" y="60" text-anchor="middle" font-size="15" fill="var(--text)" font-weight="700">API</text>
+            <text x="380" y="82" text-anchor="middle" font-size="12" fill="var(--text-2)">FastAPI on Render</text>
+            <line x1="482" y1="65" x2="536" y2="65" stroke="var(--text-2)" stroke-width="2" marker-end="url(#lsa)" />
+            <rect x="540" y="30" width="200" height="70" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="640" y="60" text-anchor="middle" font-size="15" fill="var(--text)" font-weight="700">Database</text>
+            <text x="640" y="82" text-anchor="middle" font-size="12" fill="var(--text-2)">Postgres + pgvector, Neon</text>
+            <rect x="420" y="140" width="320" height="56" rx="8" fill="var(--card)" stroke="var(--sky)" stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x="580" y="164" text-anchor="middle" font-size="13" fill="var(--text)" font-weight="600">Weekly GitHub Action</text>
+            <text x="580" y="184" text-anchor="middle" font-size="12" fill="var(--text-2)">OpenAlex papers → summaries</text>
+            <line x1="640" y1="138" x2="640" y2="104" stroke="var(--sky)" stroke-width="2" marker-end="url(#lsa)" />
+          </svg>
+          <figcaption>Everything runs on free tiers. The weekly job keeps "recent papers" from going stale without anyone touching it.</figcaption>
+        </div>
+
+        <h3>The data came first</h3>
+        <p>The hardest part wasn't code, it was getting information I'd trust. I started from Berkeley EECS's official faculty lists to confirm every professor and their research areas, then went lab by lab through homepages and roster pages to record what each one says about joining and who its current PhD students are. That pass surfaced how messy the real information is: some rosters mix students and postdocs, some list people who've likely graduated, Sky Lab lists dozens of grad researchers without saying who advises whom, and one site blocks automated access entirely. Rather than smoothing over those gaps, the app shows them.</p>
+
+        <h3>Matching interests to labs</h3>
+        <p>Each lab gets an embedding built from its research summary, keywords, areas and paper titles. Your query is expanded with a small synonym map first, so "interp" finds interpretability and "rl" finds reinforcement learning, then embedded and ranked by cosine similarity using pgvector in Postgres. Each result shows the overlapping terms, so the ranking never feels like a black box. Testing it taught me something about embedders: a lightweight bag-of-words model ranked an NLP lab highly for "LLM serving" because of the shared word "language," while a real sentence-embedding model gets the meaning right. The app supports both, so it can run on a free server and switch up when it has more memory.</p>
+
+        <h3>Keeping papers fresh</h3>
+        <p>A GitHub Action runs every Monday, looks up each professor on OpenAlex (a free, open index of research papers), pulls their latest papers, and stores a short plain-language summary of each abstract. Curated landmark papers stay alongside the recent ones.</p>
+
+        <h3>Shipping it</h3>
+        <ul>
+          <li><strong>Stack:</strong> FastAPI and SQLAlchemy on the backend, Postgres with pgvector, and a Next.js frontend. Docker Compose runs everything locally with one command.</li>
+          <li><strong>Tests:</strong> the API has a test suite covering search, filters, matching quality on known queries, the joining data and the paper-ingestion pipeline, with the paper API mocked. Writing them caught real bugs, such as search ignoring paper titles.</li>
+          <li><strong>Security:</strong> my first deploy flagged a critical vulnerability in the Next.js version I'd pinned. Instead of jumping only to the minimum patch, I ran a full dependency audit, found dozens of later advisories on that release line, and upgraded to the current major version to reach zero known vulnerabilities.</li>
+          <li><strong>Polish:</strong> pages cross-fade using React's View Transitions, a professor's name glides from their card into the page header, and a loading skeleton appears instantly so clicks never feel stuck. All motion turns off for users who've asked their device to reduce it.</li>
+        </ul>
+
+        <p>I built LabScout over winter break with Claude as an AI pair programmer. I scoped the product, decided what it should and shouldn't do, checked the lab data, and debugged deployment, and the agent wrote much of the code as we went. Working that way was its own lesson in how to direct an agent and check its work.</p>
+
+        <h2>What's next</h2>
+        <ul>
+          <li>Pull open URAP listings in each semester and attach them to labs.</li>
+          <li>Let labs claim their page and mark when they're recruiting, so the most important fact comes straight from the source.</li>
+          <li>Add Berkeley login and moderated student reviews: response rates, mentorship and time commitment.</li>
+          <li>Expand beyond EECS to Statistics, Bioengineering and other departments.</li>
+        </ul>
+
+        <p>If you're a Berkeley student hunting for your first lab, I hope this saves you some of the time I spent searching. And if you run a lab and something about it is wrong, tell me and I'll fix it.</p>
+      </div>
+
+      <div class="article-footer">
+        <a class="article-back" href="blog.html">← all posts</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>© 2026 Niranjana Sankar · <span style="color:var(--sky)">Berkeley, CA</span></footer>
+  <button class="back-top" aria-label="Back to top">↑</button>
+  <script src="script.js?v=wb24"></script>
+  <div class="toast"></div>
+</body>
+</html>
